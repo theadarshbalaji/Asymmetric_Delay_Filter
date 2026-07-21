@@ -17,6 +17,32 @@ void Copter::SurfaceTracking::update_surface_offset()
         // Get the appropriate surface distance state, the terrain offset is calculated in the surface distance lib. 
         AP_SurfaceDistance &rf_state = (surface == Surface::GROUND) ? copter.rangefinder_state : copter.rangefinder_up_state;
 
+        // Custom Asymmetric Delay Filter Logic for sugarcane gap handling
+        if (surface == Surface::GROUND) {
+            float current_dist = rf_state.alt_m;
+            bool is_auto_mode = (copter.flightmode->mode_number() == Mode::Number::AUTO);
+            
+            if (last_valid_surface_dist <= 1.0f) {
+                last_valid_surface_dist = current_dist;
+            }
+            
+            if (is_auto_mode && (current_dist > (last_valid_surface_dist + 0.5f))) {
+                if (gap_start_time_ms == 0) {
+                    gap_start_time_ms = now_ms;
+                }
+                
+                if (now_ms - gap_start_time_ms < 2500) {
+                    rf_state.alt_m = last_valid_surface_dist;
+                    rf_state.terrain_u_m = rf_state.alt_m * copter.ahrs.get_rotation_body_to_ned().z.z;
+                } else {
+                    last_valid_surface_dist = current_dist;
+                }
+            } else {
+                gap_start_time_ms = 0;
+                last_valid_surface_dist = current_dist;
+            }
+        }
+
         // update position controller target offset to the surface's alt above the EKF origin
         copter.pos_control->set_pos_terrain_target_D_m(-rf_state.terrain_u_m);
         last_update_ms = now_ms;
