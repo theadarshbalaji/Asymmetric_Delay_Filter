@@ -2,76 +2,80 @@
 
 #if AP_RANGEFINDER_ENABLED
 
-// update_surface_offset - manages the vertical offset of the position controller to follow the measured ground or ceiling
-//   level measured using the range finder.
 void Copter::SurfaceTracking::update_surface_offset()
 {
-    // check for timeout
     const uint32_t now_ms = millis();
     const bool timeout = (now_ms - last_update_ms) > SURFACE_TRACKING_TIMEOUT_MS;
 
-    // check tracking state and that range finders are healthy
     if (((surface == Surface::GROUND) && copter.rangefinder_alt_ok() && (copter.rangefinder_state.glitch_count == 0)) ||
         ((surface == Surface::CEILING) && copter.rangefinder_up_ok() && (copter.rangefinder_up_state.glitch_count == 0))) {
 
-        // Get the appropriate surface distance state, the terrain offset is calculated in the surface distance lib. 
         AP_SurfaceDistance &rf_state = (surface == Surface::GROUND) ? copter.rangefinder_state : copter.rangefinder_up_state;
 
-        // Custom Asymmetric Delay Filter Logic for sugarcane gap handling
+        // Use a local variable for the position controller target
+        float filtered_alt_m = rf_state.alt_m;
+
         if (surface == Surface::GROUND) {
-            float current_dist = rf_state.alt_m;
-            bool is_auto_mode = (copter.flightmode->mode_number() == Mode::Number::AUTO);
-            
-            if (last_valid_surface_dist <= 1.0f) {
-                last_valid_surface_dist = current_dist;
-            }
-            
-            if (is_auto_mode && (current_dist > (last_valid_surface_dist + 0.5f))) {
-                if (gap_start_time_ms == 0) {
-                    gap_start_time_ms = now_ms;
-                }
-                
-                if (now_ms - gap_start_time_ms < 2500) {
-                    rf_state.alt_m = last_valid_surface_dist;
-                    rf_state.terrain_u_m = rf_state.alt_m * copter.ahrs.get_rotation_body_to_ned().z.z;
-                } else {
-                    last_valid_surface_dist = current_dist;
-                }
-            } else {
+            const float raw_dist = rf_state.alt_m;
+            const bool is_auto_mode = (copter.flightmode->mode_number() == Mode::Number::AUTO);
+
+            if (!is_auto_mode) {
+                // Keep memory perfectly synced while flying manually
+                last_valid_surface_dist = raw_dist;
                 gap_start_time_ms = 0;
-                last_valid_surface_dist = current_dist;
+            } else {
+                // Initialize if it somehow reads 0 (failsafe)
+                if (last_valid_surface_dist <= 0.05f) {
+                    last_valid_surface_dist = raw_dist;
+                }
+
+                // Gap detection: sudden drop of > 0.5 meters
+                if (raw_dist > (last_valid_surface_dist + 0.5f)) {
+                    if (gap_start_time_ms == 0) {
+                        gap_start_time_ms = now_ms; 
+                    }
+
+                    if (now_ms - gap_start_time_ms < 2500) {
+                        // Delay active: ignore gap, hold previous crop canopy height
+                        filtered_alt_m = last_valid_surface_dist;
+                    } else {
+                        // Gap accepted as actual terrain after 2.5s
+                        last_valid_surface_dist = raw_dist;
+                    }
+                } else {
+                    // Normal terrain tracking (flat ground or rising canopy)
+                    gap_start_time_ms = 0;
+                    last_valid_surface_dist = raw_dist;
+                }
             }
         }
 
-        // update position controller target offset to the surface's alt above the EKF origin
-        copter.pos_control->set_pos_terrain_target_D_m(-rf_state.terrain_u_m);
+        // Apply the filtered altitude to the drone's position controller
+        const float terrain_u_m = filtered_alt_m * copter.ahrs.get_rotation_body_to_ned().z.z;
+
+        copter.pos_control->set_pos_terrain_target_D_m(-terrain_u_m);
         last_update_ms = now_ms;
         valid_for_logging = true;
 
-        // reset target altitude if this controller has just been engaged
-        // target has been changed between upwards vs downwards
-        // or glitch has cleared
-        if (timeout ||
-            reset_target ||
-            (last_glitch_cleared_ms != rf_state.glitch_cleared_ms)) {
-            copter.pos_control->init_pos_terrain_D_m(-rf_state.terrain_u_m);
+        if (timeout || reset_target || (last_glitch_cleared_ms != rf_state.glitch_cleared_ms)) {
+            copter.pos_control->init_pos_terrain_D_m(-terrain_u_m);
             reset_target = false;
             last_glitch_cleared_ms = rf_state.glitch_cleared_ms;
         }
 
     } else {
-        // reset position controller offsets if surface tracking is inactive
-        // flag target should be reset when/if it next becomes active
         if (timeout && !reset_target) {
             copter.pos_control->init_pos_terrain_D_m(0);
             valid_for_logging = false;
             reset_target = true;
+            
+            // Failsafe: Wipe filter memory if sensor fails or tracking stops
+            last_valid_surface_dist = 0.0f;
+            gap_start_time_ms = 0;
         }
     }
 }
 
-// target has already been set by terrain following so do not initialise again
-// this should be called by flight modes when switching from terrain following to surface tracking (e.g. ZigZag)
 void Copter::SurfaceTracking::external_init()
 {
     if ((surface == Surface::GROUND) && copter.rangefinder_alt_ok() && (copter.rangefinder_state.glitch_count == 0)) {
@@ -96,13 +100,11 @@ float Copter::SurfaceTracking::get_dist_for_logging() const
     return ((surface == Surface::CEILING) ? copter.rangefinder_up_state.alt_m : copter.rangefinder_state.alt_m);
 }
 
-// set direction
 void Copter::SurfaceTracking::set_surface(Surface new_surface)
 {
     if (surface == new_surface) {
         return;
     }
-    // check we have a range finder in the correct direction
     if ((new_surface == Surface::GROUND) && !copter.rangefinder.has_orientation(ROTATION_PITCH_270)) {
         copter.gcs().send_text(MAV_SEVERITY_WARNING, "SurfaceTracking: no downward rangefinder");
         AP_Notify::events.user_mode_change_failed = 1;
@@ -115,6 +117,10 @@ void Copter::SurfaceTracking::set_surface(Surface new_surface)
     }
     surface = new_surface;
     reset_target = true;
+    
+    // Wipe memory on surface flip
+    last_valid_surface_dist = 0.0f;
+    gap_start_time_ms = 0;
 }
 
 #endif  // AP_RANGEFINDER_ENABLED
