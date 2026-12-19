@@ -1,162 +1,130 @@
-# ArduPilot Project
+<div align="center">
 
-[![Discord](https://img.shields.io/discord/674039678562861068.svg)](https://ardupilot.org/discord)
+<img src="docs/banner.svg" alt="Asymmetric Delay Filter for agricultural drone terrain following" width="100%"/>
 
-[![Test Copter](https://github.com/ArduPilot/ardupilot/workflows/test%20copter/badge.svg?branch=master)](https://github.com/ArduPilot/ardupilot/actions/workflows/test_sitl_copter.yml) [![Test Plane](https://github.com/ArduPilot/ardupilot/workflows/test%20plane/badge.svg?branch=master)](https://github.com/ArduPilot/ardupilot/actions/workflows/test_sitl_plane.yml) [![Test Rover](https://github.com/ArduPilot/ardupilot/workflows/test%20rover/badge.svg?branch=master)](https://github.com/ArduPilot/ardupilot/actions/workflows/test_sitl_rover.yml) [![Test Sub](https://github.com/ArduPilot/ardupilot/workflows/test%20sub/badge.svg?branch=master)](https://github.com/ArduPilot/ardupilot/actions/workflows/test_sitl_sub.yml) [![Test Tracker](https://github.com/ArduPilot/ardupilot/workflows/test%20tracker/badge.svg?branch=master)](https://github.com/ArduPilot/ardupilot/actions/workflows/test_sitl_tracker.yml)
+<br/>
 
-[![Test AP_Periph](https://github.com/ArduPilot/ardupilot/workflows/test%20ap_periph/badge.svg?branch=master)](https://github.com/ArduPilot/ardupilot/actions/workflows/test_sitl_periph.yml) [![Test Chibios](https://github.com/ArduPilot/ardupilot/workflows/test%20chibios/badge.svg?branch=master)](https://github.com/ArduPilot/ardupilot/actions/workflows/test_chibios.yml) [![Test Linux SBC](https://github.com/ArduPilot/ardupilot/workflows/test%20Linux%20SBC/badge.svg?branch=master)](https://github.com/ArduPilot/ardupilot/actions/workflows/test_linux_sbc.yml) [![Test Replay](https://github.com/ArduPilot/ardupilot/workflows/test%20replay/badge.svg?branch=master)](https://github.com/ArduPilot/ardupilot/actions/workflows/test_replay.yml)
+![C++](https://img.shields.io/badge/C%2B%2B-ArduCopter-00599c?style=flat-square&logo=cplusplus&logoColor=white)
+![Flight controller](https://img.shields.io/badge/FC-Cube%20Orange%2B-f47230?style=flat-square)
+![Sensor](https://img.shields.io/badge/Radar-NRA24-338ced?style=flat-square)
+![Mode](https://img.shields.io/badge/Active%20in-AUTO%20mode-6a4ce2?style=flat-square)
+![Base](https://img.shields.io/badge/ArduCopter-4.8.0--dev-2ea043?style=flat-square)
 
-[![Test Unit Tests](https://github.com/ArduPilot/ardupilot/workflows/test%20unit%20tests%20and%20sitl%20building/badge.svg?branch=master)](https://github.com/ArduPilot/ardupilot/actions/workflows/test_unit_tests.yml)[![test size](https://github.com/ArduPilot/ardupilot/actions/workflows/test_size.yml/badge.svg)](https://github.com/ArduPilot/ardupilot/actions/workflows/test_size.yml)
+**Marut Drones · Software Engineering Internship · Summer 2026**
 
-[![Test Environment Setup](https://github.com/ArduPilot/ardupilot/actions/workflows/test_environment.yml/badge.svg?branch=master)](https://github.com/ArduPilot/ardupilot/actions/workflows/test_environment.yml)
+</div>
 
-[![Cygwin Build](https://github.com/ArduPilot/ardupilot/actions/workflows/cygwin_build.yml/badge.svg)](https://github.com/ArduPilot/ardupilot/actions/workflows/cygwin_build.yml) [![Macos Build](https://github.com/ArduPilot/ardupilot/actions/workflows/macos_build.yml/badge.svg)](https://github.com/ArduPilot/ardupilot/actions/workflows/macos_build.yml)
+---
 
-[![Coverity Scan Build Status](https://scan.coverity.com/projects/5331/badge.svg)](https://scan.coverity.com/projects/ardupilot-ardupilot)
+## The problem
 
-[![Test Coverage](https://github.com/ArduPilot/ardupilot/actions/workflows/test_coverage.yml/badge.svg?branch=master)](https://github.com/ArduPilot/ardupilot/actions/workflows/test_coverage.yml)
+Crop-spraying drones hold a fixed height above the canopy using a downward **NRA24 radar**. Over sugarcane, the canopy is broken up by **irrigation wells, channels and missing rows**. When the drone passes over one, the radar suddenly reports the ground as much farther away (3 m jumps to about 6.5 m), and ArduPilot's surface tracker starts to descend into the gap.
 
-[![Autotest Status](https://autotest.ardupilot.org/autotest-badge.svg)](https://autotest.ardupilot.org/)
+The gap itself isn't the danger. Sensing, EKF filtering, the controller and motor spin-down add up to a few hundred milliseconds, and at 3 m/s a typical 3 m gap is crossed in about **one second**. The descent therefore happens as the drone **arrives back over the crop on the far side**, and a heavy spray drone can't reverse fast enough to avoid hitting it.
 
-[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/10598/badge)](https://www.bestpractices.dev/projects/10598)
+## The idea: treat up and down differently
 
-ArduPilot is the most advanced, full-featured, and reliable open source autopilot software available.
-It has been under development since 2010 by a diverse team of professional engineers, computer scientists, and community contributors.
-Our autopilot software is capable of controlling almost any vehicle system imaginable, from conventional airplanes, quad planes, multi-rotors, and helicopters to rovers, boats, balance bots, and even submarines.
-It is continually being expanded to provide support for new emerging vehicle types.
+A sudden **closer** reading means crop or terrain is rising toward the drone, which is a collision risk, so it is accepted **immediately**. A sudden **farther** reading is usually a gap or dropout, which isn't urgent, so it is **held off for 2.5 s**. If the drop is still there after 2.5 s, it's real terrain and the drone follows it.
 
-## The ArduPilot project is made up of
+<img src="docs/filter_simulation.svg" alt="Simulated radar distance and filter output over a crop gap and a real terrain drop" width="100%"/>
 
-- ArduCopter: [code](https://github.com/ArduPilot/ardupilot/tree/master/ArduCopter), [wiki](https://ardupilot.org/copter/index.html)
+<sub>Plot from <a href="tools/simulate_filter.py"><code>tools/simulate_filter.py</code></a>, which replays the same logic as the C++ on a synthetic flight.</sub>
 
-- ArduPlane: [code](https://github.com/ArduPilot/ardupilot/tree/master/ArduPlane), [wiki](https://ardupilot.org/plane/index.html)
+## What I changed
 
-- Rover: [code](https://github.com/ArduPilot/ardupilot/tree/master/Rover), [wiki](https://ardupilot.org/rover/index.html)
+Two files in ArduCopter. Nothing else in the autopilot is touched.
 
-- ArduSub : [code](https://github.com/ArduPilot/ardupilot/tree/master/ArduSub), [wiki](http://ardusub.com/)
+### [`ArduCopter/Copter.h`](ArduCopter/Copter.h): filter state
 
-- Antenna Tracker : [code](https://github.com/ArduPilot/ardupilot/tree/master/AntennaTracker), [wiki](https://ardupilot.org/antennatracker/index.html)
+Two members added to the `SurfaceTracking` class:
 
-## User Support & Discussion Forums
+```cpp
+uint32_t gap_start_time_ms = 0;         // when a possible gap was first seen (the filter's timer)
+float last_valid_surface_dist = 0.01f;  // last accepted canopy distance (the filter's memory)
+```
 
-- Support Forum: <https://discuss.ardupilot.org/>
+### [`ArduCopter/surface_tracking.cpp`](ArduCopter/surface_tracking.cpp): the filter
 
-- Community Site: <https://ardupilot.org>
+Inside `update_surface_offset()`, for downward (ground) tracking in **AUTO** mode:
 
-## Developer Information
+```cpp
+static constexpr float    GAP_DETECT_THRESHOLD_M = 0.5f;
+static constexpr uint32_t GAP_HOLD_TIME_MS       = 2500;
 
-- Github repository: <https://github.com/ArduPilot/ardupilot>
+if (raw_dist > last_valid_surface_dist + GAP_DETECT_THRESHOLD_M) {     // surface jumped away
+    if (gap_start_time_ms == 0) {
+        gap_start_time_ms = now_ms;                                   // start the timer
+    }
+    if (now_ms - gap_start_time_ms < GAP_HOLD_TIME_MS) {
+        filtered_alt_m = last_valid_surface_dist;                     // ignore it: hold canopy height
+    } else {
+        last_valid_surface_dist = raw_dist;                           // persisted: accept as terrain
+    }
+} else {
+    gap_start_time_ms = 0;                                            // closer or level: accept now
+    last_valid_surface_dist = raw_dist;
+}
+```
 
-- Main developer wiki: <https://ardupilot.org/dev/>
+The filter memory is also cleared when the rangefinder goes unhealthy, when tracking times out, and when switching between ground and ceiling tracking, so a stale value can never carry over.
 
-- Developer discussion: <https://discuss.ardupilot.org>
+### Design choices
 
-- Developer chat: <https://discord.com/channels/ardupilot>
+| Choice | Reason |
+|---|---|
+| Filter only the **terrain target** | Raw radar data, the EKF and flight logs stay untouched, so logs still show what the radar really saw |
+| **AUTO mode only** | The gap hold only runs on automated spray missions. In manual modes the filter memory just tracks the live reading |
+| **Rises are never delayed** | The one direction that can cause a crop strike always gets an instant response |
+| **2.5 s hold, 0.5 m threshold** | Long enough to cross typical gaps at spray speed, short enough to follow real slopes |
+| **Ground surface only** | Upward (ceiling) tracking behaves exactly as stock |
 
-## Top Contributors
+## Where it sits in the stack
 
-- [Flight code contributors](https://github.com/ArduPilot/ardupilot/graphs/contributors)
-- [Wiki contributors](https://github.com/ArduPilot/ardupilot_wiki/graphs/contributors)
-- [Most active support forum users](https://discuss.ardupilot.org/u?order=post_count&period=quarterly)
-- [Partners who contribute financially](https://ardupilot.org/about/Partners)
+```mermaid
+flowchart LR
+    R[NRA24 radar] -->|UART| D[AP_RangeFinder_USD1_Serial<br/>parse + checksum]
+    D --> F[AP_RangeFinder<br/>range checks, health, glitches]
+    F --> S["surface_tracking.cpp<br/><b>Asymmetric Delay Filter</b>"]
+    S -->|terrain target| P[AC_PosControl<br/>altitude error → climb rate]
+    P --> M[Motors]
+```
 
-## How To Get Involved
+## What's in this repo
 
-- The ArduPilot project is open source and we encourage participation and code contributions: [guidelines for contributors to the ardupilot codebase](https://ardupilot.org/dev/docs/contributing.html)
+This is **not** a full ArduPilot checkout. It holds only the files I changed, at the same paths they have inside ArduPilot, so you can drop them in or apply the patch.
 
-- We have an active group of Beta Testers to help us improve our code: [release procedures](https://ardupilot.org/dev/docs/release-procedures.html)
+```
+Asymmetric_Delay_Filter/
+├── ArduCopter/
+│   ├── Copter.h                 ← filter state (modified)
+│   └── surface_tracking.cpp     ← filter logic (modified)
+├── patches/asymmetric_delay_filter.patch   ← the same change as one git patch
+├── tools/simulate_filter.py     ← Python replay of the filter, makes the plot above
+├── docs/                        ← banner + simulation plot
+└── COPYING.txt                  ← ArduPilot GPLv3 licence
+```
 
-- Desired Enhancements and Bugs can be posted to the [issues list](https://github.com/ArduPilot/ardupilot/issues).
+## Build and flash
 
-- Help other users with log analysis in the [support forums](https://discuss.ardupilot.org/)
+The patch is based on ArduPilot `master` at commit [`4b0c2a2`](https://github.com/ArduPilot/ardupilot/commit/4b0c2a22e6280c4ac35078ee7059411e51433bb0) (ArduCopter 4.8.0-dev).
 
-- Improve the wiki and chat with other [wiki editors on Discord #documentation](https://discord.com/channels/ardupilot)
+```bash
+git clone --recurse-submodules https://github.com/ArduPilot/ardupilot.git
+cd ardupilot
+git checkout 4b0c2a2 && git submodule update --init --recursive
+git apply /path/to/Asymmetric_Delay_Filter/patches/asymmetric_delay_filter.patch
 
-- Contact the developers on one of the [communication channels](https://ardupilot.org/copter/docs/common-contact-us.html)
+./waf configure --board CubeOrangePlus
+./waf copter
+# flash build/CubeOrangePlus/bin/arducopter.apj with Mission Planner → Install Firmware → Load custom firmware
+```
 
-## License
+To try it without hardware, build SITL with `./waf configure --board sitl && ./waf copter` and fly an AUTO mission with a simulated rangefinder. The change is also on the [`terrain-delay-filter`](https://github.com/theadarshbalaji/ardupilot/tree/terrain-delay-filter) branch of my ArduPilot fork.
 
-The ArduPilot project is licensed under the GNU General Public
-License, version 3.
+## Related work from the same internship
 
-- [Overview of license](https://ardupilot.org/dev/docs/license-gplv3.html)
+- **[Radar Delay Optimization](https://github.com/theadarshbalaji/DelayOptimization)**: radar mounting geometry and UART driver changes that cut sensing latency for the NRA24 and MR72
 
-- [Full Text](https://github.com/ArduPilot/ardupilot/blob/master/COPYING.txt)
+---
 
-## Maintainers
-
-ArduPilot is comprised of several parts, vehicles and boards. The list below
-contains the people that regularly contribute to the project and are responsible
-for reviewing patches on their specific area.
-
-- [Andrew Tridgell](https://github.com/tridge):
-  - ***Vehicle***: Plane, AntennaTracker
-  - ***Board***: Pixhawk, Pixhawk2, PixRacer
-- [Francisco Ferreira](https://github.com/oxinarf):
-  - ***Bug Master***
-- [Grant Morphett](https://github.com/gmorph):
-  - ***Vehicle***: Rover
-- [Willian Galvani](https://github.com/williangalvani):
-  - ***Vehicle***: Sub
-  - ***Board***: Navigator
-- [Michael du Breuil](https://github.com/WickedShell):
-  - ***Subsystem***: Batteries
-  - ***Subsystem***: GPS
-  - ***Subsystem***: Scripting
-- [Peter Barker](https://github.com/peterbarker):
-  - ***Subsystem***: DataFlash, Tools
-- [Randy Mackay](https://github.com/rmackay9):
-  - ***Vehicle***: Copter, Rover, AntennaTracker
-- [Siddharth Purohit](https://github.com/bugobliterator):
-  - ***Subsystem***: CAN, Compass
-  - ***Board***: Cube*
-- [Tom Pittenger](https://github.com/magicrub):
-  - ***Vehicle***: Plane
-- [Bill Geyer](https://github.com/bnsgeyer):
-  - ***Vehicle***: TradHeli
-- [Emile Castelnuovo](https://github.com/emilecastelnuovo):
-  - ***Board***: VRBrain
-- [Georgii Staroselskii](https://github.com/staroselskii):
-  - ***Board***: NavIO
-- [Gustavo José de Sousa](https://github.com/guludo):
-  - ***Subsystem***: Build system
-- [Julien Beraud](https://github.com/jberaud):
-  - ***Board***: Bebop & Bebop 2
-- [Leonard Hall](https://github.com/lthall):
-  - ***Subsystem***: Copter attitude control and navigation
-- [Matt Lawrence](https://github.com/Pedals2Paddles):
-  - ***Vehicle***: 3DR Solo & Solo based vehicles
-- [Matthias Badaire](https://github.com/badzz):
-  - ***Subsystem***: FRSky
-- [Mirko Denecke](https://github.com/mirkix):
-  - ***Board***: BBBmini, BeagleBone Blue, PocketPilot
-- [Paul Riseborough](https://github.com/priseborough):
-  - ***Subsystem***: AP_NavEKF2
-  - ***Subsystem***: AP_NavEKF3
-- [Víctor Mayoral Vilches](https://github.com/vmayoral):
-  - ***Board***: PXF, Erle-Brain 2, PXFmini
-- [Amilcar Lucas](https://github.com/amilcarlucas):
-  - ***Subsystem***: Marvelmind
-- [Samuel Tabor](https://github.com/samuelctabor):
-  - ***Subsystem***: Soaring/Gliding
-- [Henry Wurzburg](https://github.com/Hwurzburg):
-  - ***Subsystem***: OSD
-  - ***Site***: Wiki
-- [Peter Hall](https://github.com/IamPete1):
-  - ***Vehicle***: Tailsitters
-  - ***Vehicle***: Sailboat
-  - ***Subsystem***: Scripting
-- [Andy Piper](https://github.com/andyp1per):
-  - ***Subsystem***: Crossfire
-  - ***Subsystem***: ESC
-  - ***Subsystem***: OSD
-  - ***Subsystem***: SmartAudio
-- [Alessandro Apostoli](https://github.com/yaapu):
-  - ***Subsystem***: Telemetry
-  - ***Subsystem***: OSD
-- [Rishabh Singh](https://github.com/rishabsingh3003):
-  - ***Subsystem***: Avoidance/Proximity
-- [David Bussenschutt](https://github.com/davidbuzz):
-  - ***Subsystem***: ESP32,AP_HAL_ESP32
-- [Charles Villard](https://github.com/Silvanosky):
-  - ***Subsystem***: ESP32,AP_HAL_ESP32
+<sub>Adarsh Balaji · <a href="https://www.linkedin.com/in/theadarshbalaji/">LinkedIn</a> · Built on <a href="https://github.com/ArduPilot/ardupilot">ArduPilot</a>, licensed GPLv3 (see COPYING.txt).</sub>
