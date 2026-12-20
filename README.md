@@ -1,20 +1,10 @@
-<div align="center">
+# Asymmetric Delay Filter
 
-<img src="docs/banner.svg" alt="Asymmetric Delay Filter for agricultural drone terrain following" width="100%"/>
+**A terrain-following filter for ArduCopter that stops crop-spraying drones from diving into irrigation wells, then crashing into the crop on the far side.**
 
-<br/>
+`C++` `ArduCopter 4.8.0-dev` `Cube Orange+` `NRA24 radar` `AUTO mode`
 
-![C++](https://img.shields.io/badge/C%2B%2B-ArduCopter-2f7d1f?style=for-the-badge&logo=cplusplus&logoColor=white)
-![Flight controller](https://img.shields.io/badge/FC-Cube%20Orange%2B-5a8a1e?style=for-the-badge)
-![Sensor](https://img.shields.io/badge/Radar-NRA24-b45309?style=for-the-badge)
-![Mode](https://img.shields.io/badge/Active%20in-AUTO%20mode-8b5a2b?style=for-the-badge)
-![Base](https://img.shields.io/badge/ArduCopter-4.8.0--dev-3d6b22?style=for-the-badge)
-
-**Marut Drones · Software Engineering Internship · Summer 2026**
-
-</div>
-
----
+Built during my embedded software internship at Marut Drones, summer 2026, and flown on production spray drones.
 
 ## The problem
 
@@ -100,7 +90,7 @@ Asymmetric_Delay_Filter/
 │   └── surface_tracking.cpp     ← filter logic (modified)
 ├── patches/asymmetric_delay_filter.patch   ← the same change as one git patch
 ├── tools/simulate_filter.py     ← Python replay of the filter, makes the plot above
-├── docs/                        ← banner + simulation plot
+├── docs/                        ← simulation plot
 └── COPYING.txt                  ← ArduPilot GPLv3 licence
 ```
 
