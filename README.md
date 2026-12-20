@@ -4,11 +4,11 @@
 
 <br/>
 
-![C++](https://img.shields.io/badge/C%2B%2B-ArduCopter-00599c?style=flat-square&logo=cplusplus&logoColor=white)
-![Flight controller](https://img.shields.io/badge/FC-Cube%20Orange%2B-f47230?style=flat-square)
-![Sensor](https://img.shields.io/badge/Radar-NRA24-338ced?style=flat-square)
-![Mode](https://img.shields.io/badge/Active%20in-AUTO%20mode-6a4ce2?style=flat-square)
-![Base](https://img.shields.io/badge/ArduCopter-4.8.0--dev-2ea043?style=flat-square)
+![C++](https://img.shields.io/badge/C%2B%2B-ArduCopter-2f7d1f?style=for-the-badge&logo=cplusplus&logoColor=white)
+![Flight controller](https://img.shields.io/badge/FC-Cube%20Orange%2B-5a8a1e?style=for-the-badge)
+![Sensor](https://img.shields.io/badge/Radar-NRA24-b45309?style=for-the-badge)
+![Mode](https://img.shields.io/badge/Active%20in-AUTO%20mode-8b5a2b?style=for-the-badge)
+![Base](https://img.shields.io/badge/ArduCopter-4.8.0--dev-3d6b22?style=for-the-badge)
 
 **Marut Drones · Software Engineering Internship · Summer 2026**
 
