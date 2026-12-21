@@ -8,13 +8,13 @@ Built during my embedded software internship at Marut Drones, summer 2026, and f
 
 ## The problem
 
-Crop-spraying drones hold a fixed height above the canopy using a downward **NRA24 radar**. Over sugarcane, the canopy is broken up by **irrigation wells, channels and missing rows**. When the drone passes over one, the radar suddenly reports the ground as much farther away (3 m jumps to about 6.5 m), and ArduPilot's surface tracker starts to descend into the gap.
+Crop-spraying drones hold a fixed height above the canopy using a downward NRA24 radar. Over sugarcane, the canopy is broken up by irrigation wells, channels and missing rows. When the drone passes over one, the radar suddenly reports the ground as much farther away (3 m jumps to about 6.5 m), and ArduPilot's surface tracker starts to descend into the gap.
 
-The gap itself isn't the danger. Sensing, EKF filtering, the controller and motor spin-down add up to a few hundred milliseconds, and at 3 m/s a typical 3 m gap is crossed in about **one second**. The descent therefore happens as the drone **arrives back over the crop on the far side**, and a heavy spray drone can't reverse fast enough to avoid hitting it.
+The danger is in the timing. Sensing, EKF filtering, the controller and motor spin-down add up to a few hundred milliseconds, and at 3 m/s a typical 3 m gap is crossed in about one second. So the drone is still descending when it gets back over the crop on the far side, and a heavy spray drone can't reverse fast enough to avoid hitting it.
 
 ## The idea: treat up and down differently
 
-A sudden **closer** reading means crop or terrain is rising toward the drone, which is a collision risk, so it is accepted **immediately**. A sudden **farther** reading is usually a gap or dropout, which isn't urgent, so it is **held off for 2.5 s**. If the drop is still there after 2.5 s, it's real terrain and the drone follows it.
+A sudden closer reading means crop or terrain is rising toward the drone. That's a collision risk, so the filter accepts it immediately. A sudden farther reading is usually a gap or a dropout and isn't urgent, so the filter holds it off for 2.5 s. If the drop is still there after 2.5 s, it's real terrain and the drone follows it.
 
 <img src="docs/filter_simulation.svg" alt="Simulated radar distance and filter output over a crop gap and a real terrain drop" width="100%"/>
 
@@ -35,7 +35,7 @@ float last_valid_surface_dist = 0.01f;  // last accepted canopy distance (the fi
 
 ### [`ArduCopter/surface_tracking.cpp`](ArduCopter/surface_tracking.cpp): the filter
 
-Inside `update_surface_offset()`, for downward (ground) tracking in **AUTO** mode:
+Inside `update_surface_offset()`, for downward (ground) tracking in AUTO mode:
 
 ```cpp
 static constexpr float    GAP_DETECT_THRESHOLD_M = 0.5f;
@@ -81,7 +81,7 @@ flowchart LR
 
 ## What's in this repo
 
-This is **not** a full ArduPilot checkout. It holds only the files I changed, at the same paths they have inside ArduPilot, so you can drop them in or apply the patch.
+This isn't a full ArduPilot checkout. It holds only the files I changed, at the same paths they have inside ArduPilot, so you can drop them in or apply the patch.
 
 ```
 Asymmetric_Delay_Filter/
@@ -113,7 +113,7 @@ To try it without hardware, build SITL with `./waf configure --board sitl && ./w
 
 ## Related work from the same internship
 
-- **[Radar Delay Optimization](https://github.com/theadarshbalaji/DelayOptimization)**: radar mounting geometry and UART driver changes that cut sensing latency for the NRA24 and MR72
+- [Radar Delay Optimization](https://github.com/theadarshbalaji/DelayOptimization): radar mounting geometry and UART driver changes that cut sensing latency for the NRA24 and MR72
 
 ---
 
